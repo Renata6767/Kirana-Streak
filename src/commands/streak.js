@@ -98,86 +98,103 @@ module.exports = {
 
     async execute(interaction) {
         try {
-            if (!interaction.guildId) {
-                return interaction.reply({
-                    content: 'Command ini hanya bisa digunakan di server Discord.',
-                    ephemeral: true
-                });
-            }
+if (!interaction.guildId) {
+    const response = {
+        content: 'Command ini hanya bisa digunakan di server Discord.',
+        ephemeral: true
+    };
+
+    if (interaction.deferred || interaction.replied) {
+        return interaction.followUp(response);
+    }
+
+    return interaction.reply(response);
+}
 
             const action = interaction.options.getSubcommand();
             const user = interaction.user;
             const guildId = interaction.guildId;
 
             const db = loadDatabase();
+            const respond = async (options) => {
+    if (interaction.deferred) {
+        return interaction.editReply(options);
+    }
 
+    if (interaction.replied) {
+        return interaction.followUp(options);
+    }
+
+    return interaction.reply(options);
+};
             db.users ||= {};
             db.streaks ||= {};
             db.pendingInvites ||= {};
 
-            // ==============================
-            // INVITE
-            // ==============================
 
-            if (action === 'invite') {
-                const target = interaction.options.getUser('user');
 
-                if (
-                    target.bot ||
-                    target.id === user.id
-                ) {
-                    return interaction.reply({
-                        content: 'Pengguna tidak valid.',
-                        ephemeral: true
-                    });
-                }
+// ==============================
+// INVITE
+// ==============================
 
-                const id = makePairId(
-                    guildId,
-                    user.id,
-                    target.id
-                );
+if (action === 'invite') {
+    const target = interaction.options.getUser('user');
 
-                if (db.streaks[id]) {
-                    return interaction.reply({
-                        content: 'Kalian sudah mempunyai streak di server ini!',
-                        ephemeral: true
-                    });
-                }
+    if (target.bot || target.id === user.id) {
+        return respond({
+            content: 'Pengguna tidak valid.',
+            ephemeral: true
+        });
+    }
 
-                const existingInvite = db.pendingInvites[id];
+    const id = makePairId(
+        guildId,
+        user.id,
+        target.id
+    );
 
-                if (existingInvite &&
-                    Date.now() - existingInvite.createdAt < 86400000) {
-                    return interaction.reply({
-                        content: 'Undangan streak sudah dikirim dan masih berlaku.',
-                        ephemeral: true
-                    });
-                }
+    if (db.streaks[id]) {
+        return respond({
+            content: 'Kalian sudah mempunyai streak di server ini!',
+            ephemeral: true
+        });
+    }
 
-                db.pendingInvites[id] = {
-                    id,
-                    guildId,
-                    from: user.id,
-                    to: target.id,
-                    createdAt: Date.now()
-                };
+    const existingInvite = db.pendingInvites[id];
 
-                saveDatabase(db);
+    if (
+        existingInvite &&
+        Date.now() - existingInvite.createdAt < 86400000
+    ) {
+        return respond({
+            content: 'Undangan streak sudah dikirim dan masih berlaku.',
+            ephemeral: true
+        });
+    }
 
-                return interaction.reply({
-                    embeds: [
-                        makeEmbed(
-                            '💌 Undangan Streak!',
-                            `**${user.username}** mengajak ${target} membuat Daily Streak bersama!\n\n` +
-                            `💜 Server: **${interaction.guild.name}**\n\n` +
-                            `Untuk menerima undangan, gunakan:\n` +
-                            `\`/streak accept user:${user.username}\`\n\n` +
-                            'Undangan berlaku selama 24 jam.'
-                        )
-                    ]
-                });
-            }
+    db.pendingInvites[id] = {
+        id,
+        guildId,
+        from: user.id,
+        to: target.id,
+        createdAt: Date.now()
+    };
+
+    saveDatabase(db);
+
+    return respond({
+        embeds: [
+            makeEmbed(
+                '💌 Undangan Streak!',
+                `**${user.username}** mengajak ${target} membuat Daily Streak bersama!\n\n` +
+                `💜 Server: **${interaction.guild.name}**\n\n` +
+                `Untuk menerima undangan, gunakan:\n` +
+                `\`/streak accept user:${user.username}\`\n\n` +
+                'Undangan berlaku selama 24 jam.'
+            )
+        ]
+    });
+}
 
             // ==============================
             // ACCEPT
