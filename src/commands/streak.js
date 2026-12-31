@@ -196,88 +196,84 @@ if (action === 'invite') {
     });
 }
 
-            // ==============================
-            // ACCEPT
-            // ==============================
 
-            if (action === 'accept') {
-                const inviter = interaction.options.getUser('user');
+// ==============================
+// ACCEPT
+// ==============================
 
-                if (
-                    inviter.bot ||
-                    inviter.id === user.id
-                ) {
-                    return interaction.reply({
-                        content: 'Pengguna tidak valid.',
-                        ephemeral: true
-                    });
-                }
+if (action === 'accept') {
+    const inviter = interaction.options.getUser('user');
 
-                const id = makePairId(
-                    guildId,
-                    inviter.id,
-                    user.id
-                );
+    if (
+        inviter.bot ||
+        inviter.id === user.id
+    ) {
+        return respond({
+            content: 'Pengguna tidak valid.',
+            ephemeral: true
+        });
+    }
 
-                const invite = db.pendingInvites[id];
+    const id = makePairId(
+        guildId,
+        user.id,
+        inviter.id
+    );
 
-                if (
-                    !invite ||
-                    invite.guildId !== guildId ||
-                    invite.from !== inviter.id ||
-                    invite.to !== user.id
-                ) {
-                    return interaction.reply({
-                        content: 'Undangan tidak ditemukan di server ini.',
-                        ephemeral: true
-                    });
-                }
+    const invite = db.pendingInvites[id];
 
-                if (Date.now() - invite.createdAt > 86400000) {
-                    delete db.pendingInvites[id];
-                    saveDatabase(db);
+    if (!invite || invite.to !== user.id) {
+        return respond({
+            content: 'Undangan tidak ditemukan.',
+            ephemeral: true
+        });
+    }
 
-                    return interaction.reply({
-                        content: 'Undangan sudah kedaluwarsa.',
-                        ephemeral: true
-                    });
-                }
+    if (Date.now() - invite.createdAt >= 86400000) {
+        delete db.pendingInvites[id];
+        saveDatabase(db);
 
-                if (db.streaks[id]) {
-                    return interaction.reply({
-                        content: 'Streak kalian sudah dibuat.',
-                        ephemeral: true
-                    });
-                }
+        return respond({
+            content: 'Undangan sudah kedaluwarsa.',
+            ephemeral: true
+        });
+    }
 
-                db.streaks[id] = {
-                    id,
-                    guildId,
-                    users: [inviter.id, user.id],
-                    count: 0,
-                    best: 0,
-                    checkins: {},
-                    lastCompleted: null,
-                    restoreUsed: false,
-                    createdAt: getToday()
-                };
+    if (db.streaks[id]) {
+        return respond({
+            content: 'Streak kalian sudah dibuat.',
+            ephemeral: true
+        });
+    }
 
-                delete db.pendingInvites[id];
+    db.streaks[id] = {
+        id,
+        guildId,
+        users: [inviter.id, user.id],
+        count: 0,
+        best: 0,
+        checkins: {},
+        lastCompleted: null,
+        restoreUsed: false,
+        createdAt: getToday()
+    };
 
-                saveDatabase(db);
+    delete db.pendingInvites[id];
 
-                return interaction.reply({
-                    embeds: [
-                        makeEmbed(
-                            '💜 Streak Dimulai!',
-                            `${inviter} dan ${user} sekarang menjadi pasangan streak!\n\n` +
-                            `🔥 Current Streak: **0 hari**\n` +
-                            `🏆 Best Streak: **0 hari**\n\n` +
-                            'Gunakan `/streak check` atau tag pasangan untuk check-in!'
-                        )
-                    ]
-                });
-            }
+    saveDatabase(db);
+
+    return respond({
+        embeds: [
+            makeEmbed(
+                '💜 Streak Dimulai!',
+                `${inviter} dan ${user} sekarang menjadi pasangan streak!\n\n` +
+                `🔥 Current Streak: **0 hari**\n` +
+                `🏆 Best Streak: **0 hari**\n\n` +
+                'Gunakan `/streak check` atau tag pasangan untuk check-in!'
+            )
+        ]
+    });
+}
 
             // ==============================
             // CHECK
