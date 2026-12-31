@@ -326,10 +326,11 @@ module.exports = {
                     streak.lastCompleted = date;
                 }
 
-                saveDatabase(db);
+
+saveDatabase(db);
 
 const response = {
-    embeds: [
+     embeds: [
         makeEmbed(
             completed
                 ? '🔥 Daily Streak!'
@@ -342,6 +343,22 @@ const response = {
         )
     ]
 };
+
+const sentMessage = await interaction.reply({
+    ...response,
+    fetchReply: true
+});
+
+setTimeout(async () => {
+    try {
+        await sentMessage.delete();
+    } catch (error) {
+        console.error('Gagal menghapus pesan streak:', error);
+    }
+}, 5000);
+
+return;
+
 
 if (interaction.deferred || interaction.replied) {
     return interaction.editReply(response);
