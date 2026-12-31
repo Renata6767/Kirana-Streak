@@ -97,7 +97,7 @@ function getToday() {
 
 client.on(Events.MessageCreate, async message => {
     if (message.author.bot) return;
-
+    if (message.reference) return;
     try {
         const db = loadDatabase();
         db.streaks ||= {};
