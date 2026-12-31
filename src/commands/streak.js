@@ -394,10 +394,15 @@ const embed = new EmbedBuilder()
         { name: 'kon.gif' }
     );
 
-return interaction.editReply({
+const response = {
     embeds: [embed],
-    files: [gif]
-});
+    files: [attachment]
+};
+
+if (interaction.replied || interaction.deferred) {
+    await interaction.editReply(response);
+} else {
+    await interaction.reply(response);
 }
 
             // ==============================
