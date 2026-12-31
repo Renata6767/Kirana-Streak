@@ -328,21 +328,27 @@ module.exports = {
 
                 saveDatabase(db);
 
-                return interaction.reply({
-                    embeds: [
-                        makeEmbed(
-                            completed
-                                ? '🔥 Daily Streak!'
-                                : '💜 Check-in Berhasil!',
-                            completed
-                                ? `Streak kalian sekarang **${streak.count} hari**!\n\n` +
-                                  'Kedua pasangan sudah check-in hari ini! 🔥'
-                                : `**${user.username}** berhasil check-in!\n\n` +
-                                  'Menunggu pasanganmu check-in juga. 💜'
-                        )
-                    ]
-                });
-            }
+const response = {
+    embeds: [
+        makeEmbed(
+            completed
+                ? '🔥 Daily Streak!'
+                : '💜 Check-in Berhasil!',
+            completed
+                ? `Streak kalian sekarang **${streak.count} hari**!\n\n` +
+                  'Kedua pasangan sudah check-in hari ini! 🔥'
+                : `**${user.username}** berhasil check-in!\n\n` +
+                  'Menunggu pasanganmu check-in juga. 💜'
+        )
+    ]
+};
+
+if (interaction.deferred || interaction.replied) {
+    return interaction.editReply(response);
+}
+
+return interaction.reply(response);
+}
 
 
 // ==============================
@@ -357,34 +363,34 @@ if (action === 'profile') {
     );
 
     if (!streak) {
-        return interaction.reply({
-            content:
-                '🎀 Kamu belum memiliki pasangan streak di server ini!',
+        const response = {
+            content: '🎀 Kamu belum memiliki pasangan streak di server ini!',
             ephemeral: true
-        });
+        };
+
+        if (interaction.deferred || interaction.replied) {
+            return interaction.followUp(response);
+        }
+
+        return interaction.reply(response);
     }
 
     const partnerId = streak.users.find(
         id => id !== user.id
     );
 
-    const partner = await interaction.client.users.fetch(
-        partnerId
-    ).catch(() => null);
-
-    const currentUser = interaction.user;
-const embed = new EmbedBuilder()
-    .setColor('#F4A7C5')
-    .setTitle('🎸 Daily Streak')
-    .setDescription(
-        `<@${user.id}> & <@${partner.id}>\n\n` +
-        `**${streak.count} Apii🔥**\n` +
-        `Best: **${streak.best} apii terbanyak kamu**`
-    )
-    .setImage('attachment://kon.gif')
-    .setFooter({
-        text: 'Kirana>< • Ho-kago Tea Time'
-    });
+    const embed = new EmbedBuilder()
+        .setColor('#F4A7C5')
+        .setTitle('🎸 Daily Streak')
+        .setDescription(
+            `<@${user.id}> & <@${partnerId}>\n\n` +
+            `**${streak.count} Apii🔥**\n` +
+            `Best: **${streak.best || 0} apii**`
+        )
+        .setImage('attachment://kon.gif')
+        .setFooter({
+            text: 'Kirana>< • Ho-kago Tea Time'
+        });
 
     const path = require('path');
     const { AttachmentBuilder } = require('discord.js');
@@ -394,16 +400,18 @@ const embed = new EmbedBuilder()
         { name: 'kon.gif' }
     );
 
-const response = {
-    embeds: [embed],
-    files: [attachment]
-};
+    const response = {
+        embeds: [embed],
+        files: [gif]
+    };
 
-if (interaction.replied || interaction.deferred) {
-    await interaction.editReply(response);
-} else {
-    await interaction.reply(response);
+    if (interaction.deferred || interaction.replied) {
+        return interaction.editReply(response);
+    }
+
+    return interaction.reply(response);
 }
+
 
             // ==============================
             // END
@@ -417,10 +425,16 @@ if (interaction.replied || interaction.deferred) {
                 );
 
                 if (!streak) {
-                    return interaction.reply({
+                    const response = {
                         content: 'Tidak ada streak aktif di server ini.',
                         ephemeral: true
-                    });
+                    };
+
+                    if (interaction.deferred || interaction.replied) {
+                        return interaction.followUp(response);
+                    }
+
+                    return interaction.reply(response);
                 }
 
                 const partnerId = streak.users.find(
@@ -431,14 +445,20 @@ if (interaction.replied || interaction.deferred) {
 
                 saveDatabase(db);
 
-                return interaction.reply({
+                const response = {
                     embeds: [
                         makeEmbed(
                             '💔 Streak Berakhir',
                             `Streak bersama <@${partnerId}> telah diakhiri di server **${interaction.guild.name}**.`
                         )
                     ]
-                });
+                };
+
+                if (interaction.deferred || interaction.replied) {
+                    return interaction.editReply(response);
+                }
+
+                return interaction.reply(response);
             }
 
         } catch (error) {
