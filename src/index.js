@@ -95,79 +95,93 @@ function getToday() {
     }).format(new Date());
 }
 
+function getDayDifferenceForCheckin(date1, date2) {
+    const first = new Date(`${date1}T00:00:00Z`);
+    const second = new Date(`${date2}T00:00:00Z`);
+
+    return Math.round((second - first) / 86400000);
+}
+
 client.on(Events.MessageCreate, async message => {
     if (message.author.bot) return;
     if (message.reference) return;
-    try {
-        const db = loadDatabase();
-        db.streaks ||= {};
 
-const targetUser = message.mentions.users.first();
+    try {
+        const targetUser = message.mentions.users.first();
 
         if (!targetUser) return;
         if (targetUser.bot) return;
         if (targetUser.id === message.author.id) return;
 
-        const streak = Object.values(db.streaks).find(item =>
-            item.users &&
-            item.users.includes(message.author.id) &&
-            item.users.includes(targetUser.id)
+        const db = loadDatabase();
+
+        db.streaks ||= {};
+        db.streakGroups ||= {};
+
+        const today = getToday();
+        const authorId = message.author.id;
+        const targetId = targetUser.id;
+
+        // Cari grup yang berisi pengirim dan target tag
+        let streak = Object.values(db.streakGroups).find(group =>
+            group.guildId === message.guildId &&
+            group.users?.includes(authorId) &&
+            group.users?.includes(targetId)
         );
+
+        let isGroup = Boolean(streak);
+
+        // Jika tidak ada grup, cari streak berdua
+        if (!streak) {
+            streak = Object.values(db.streaks).find(pair =>
+                pair.guildId === message.guildId &&
+                pair.users?.includes(authorId) &&
+                pair.users?.includes(targetId)
+            );
+        }
 
         if (!streak) return;
 
-        const today = getToday();
-
         streak.checkins ||= {};
+        streak.checkins[today] ||= [];
 
-        if (!streak.checkins[today]) {
-            streak.checkins[today] = [];
+        // Cegah check-in dua kali
+        if (streak.checkins[today].includes(authorId)) {
+            return;
         }
 
-        streak.alreadyNotified ||= {};
+        // Check-in hanya untuk pengirim pesan
+        streak.checkins[today].push(authorId);
 
-const notificationKey = `${today}_${message.author.id}`;
-
-if (streak.checkins[today].includes(message.author.id)) {
-
-    if (streak.alreadyNotified[notificationKey]) {
-        return;
-    }
-
-    streak.alreadyNotified[notificationKey] = true;
-
-    saveDatabase(db);
-
-}
-
-        streak.checkins[today].push(message.author.id);
-
-        const bothChecked = streak.users.every(id =>
+        const allChecked = streak.users.every(id =>
             streak.checkins[today].includes(id)
         );
 
-        if (bothChecked) {
-            if (streak.lastCompleted !== today) {
-                streak.count = streak.lastCompleted &&
-                    getDayDifferenceForCheckin(streak.lastCompleted, today) === 1
-                    ? streak.count + 1
-                    : 1;
+        if (allChecked && streak.lastCompleted !== today) {
+            streak.count = streak.lastCompleted &&
+                getDayDifferenceForCheckin(
+                    streak.lastCompleted,
+                    today
+                ) === 1
+                ? (streak.count || 0) + 1
+                : 1;
 
-                streak.best = Math.max(
-                    streak.best || 0,
-                    streak.count
-                );
+            streak.best = Math.max(
+                streak.best || 0,
+                streak.count
+            );
 
-                streak.lastCompleted = today;
-            }
+            streak.lastCompleted = today;
         }
 
         saveDatabase(db);
 
+        const type = isGroup ? 'Grup Streak' : 'Streak Berdua';
+
         await message.reply({
-            content: bothChecked
-                ? `🔥 **Daily Streak Complete!**\n<@${streak.users[0]}> & <@${streak.users[1]}>\nStreak sekarang: **${streak.count} hari**`
-                : `💜 <@${message.author.id}> berhasil check-in!\nMenunggu pasanganmu check-in juga.`
+            content: allChecked
+                ? `🔥 **${type} selesai check-in hari ini!**\nAnggota: **${streak.users.length}**\nStreak: **${streak.count} hari**`
+                : `💜 <@${authorId}> berhasil check-in!\nMenunggu anggota lainnya.`
         });
 
     } catch (error) {
