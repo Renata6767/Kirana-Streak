@@ -1,3 +1,5 @@
+const { AttachmentBuilder } = require('discord.js');
+const { renderStreakProfile } = require('../utils/streakProfile');
 const {
     SlashCommandBuilder,
     EmbedBuilder
@@ -480,56 +482,44 @@ if (targetPair) {
             // =========================
             // GROUP PROFILE
             // =========================
+               if (action === 'group-profile') {
+    const group = Object.values(db.streakGroups).find(
+        g =>
+            g.guildId === guildId &&
+            g.users.includes(user.id)
+    );
 
-            if (action === 'group-profile') {
-                const group = Object.values(db.streakGroups).find(
-                    g =>
-                        g.guildId === guildId &&
-                        g.users.includes(user.id)
-                );
+    if (!group) {
+        return respond({
+            content: 'Kamu belum bergabung dengan grup streak.'
+        });
+    }
 
-                if (!group) {
-                    return respond({
-                        content: 'Kamu belum bergabung dengan grup streak.'
-                    });
-                }
+    group.checkins ||= {};
 
-                const today = getToday();
+	const image = await renderStreakProfile({
+    client: interaction.client,
+    guildId,
+    streak: group,
+    isGroup: true
+});
 
-                group.checkins ||= {};
-                const checked = group.checkins[today] || [];
+    const attachment = new AttachmentBuilder(image, {
+        name: 'group-streak.png'
+    });
 
-                const members = group.users.map((id, index) => {
-                    const status = checked.includes(id)
-                        ? '✅ Sudah check-in'
-                        : '❌ Belum check-in';
-
-                    return `${index + 1}. <@${id}> — ${status}`;
-                }).join('\n');
-
-                const total = group.users.length;
-                const completed = checked.filter(
-                    id => group.users.includes(id)
-                ).length;
-
-                const percentage = total > 0
-                    ? Math.round((completed / total) * 100)
-                    : 0;
-
-                return respond({
-                    embeds: [
-                        makeEmbed(
-                            '🎸 Group Daily Streak',
-                            `🔥 **${group.count || 0} hari**\n` +
-                            `🏆 Best: **${group.best || 0} hari**\n` +
-                            `👥 Anggota: **${total}/10**\n` +
-                            `📊 Check-in: **${completed}/${total} (${percentage}%)**\n\n` +
-                            '**Check-in hari ini:**\n' +
-                            members
-                        )
-                    ]
-                });
+    return respond({
+        files: [attachment],
+        embeds: [{
+            color: 0x8d234b,
+            title: '🎸 Group Streak Profile',
+            image: {
+                url: 'attachment://group-streak.png'
             }
+        }]
+    });
+}
+
 
             // =========================
             // GROUP END
@@ -596,7 +586,7 @@ if (targetPair) {
 
                 if (streak.checkins[date].includes(user.id)) {
                     return respond({
-                        content: 'Kamu sudah check-in hari ini!'
+                        content: 'Kamu udah check in besok lagi ya'
                     });
                 }
 
@@ -616,12 +606,10 @@ if (targetPair) {
                     embeds: [
                         makeEmbed(
                             completed
-                                ? '🔥 Daily Streak Complete!'
-                                : '💜 Check-in Berhasil!',
+                                ? 'Daily Streak selesaii><'
+                                : 'besok lagi yaa',
                             completed
-                                ? `Semua anggota sudah check-in!\n\n` +
                                   `Streak: **${streak.count} hari**`
-                                : `Kamu berhasil check-in!\n\n` +
                                   `Check-in: **${streak.checkins[date].length}/${streak.users.length}**`
                         )
                     ]
@@ -632,52 +620,43 @@ if (targetPair) {
             // PROFILE BERDUA
             // =========================
 
-            if (action === 'profile') {
-                const streak = Object.values(db.streaks).find(
-                    s =>
-                        s.guildId === guildId &&
-                        s.users.includes(user.id)
-                );
+if (action === 'profile') {
+    const streak = Object.values(db.streaks).find(
+        s =>
+            s.guildId === guildId &&
+            s.users.includes(user.id)
+    );
 
-                if (!streak) {
-                    return respond({
-                        content: 'Kamu belum memiliki pasangan streak.'
-                    });
-                }
+    if (!streak) {
+        return respond({
+            content: 'Kamu belum memiliki pasangan streak.'
+        });
+    }
 
-                const partner = streak.users.find(
-                    id => id !== user.id
-                );
+    streak.checkins ||= {};
 
-                const embed = makeEmbed(
-                    '🎸 Daily Streak',
-                    `<@${user.id}> & <@${partner}>\n\n` +
-                    `🔥 **${streak.count} Apii**\n` +
-                    `🏆 Best: **${streak.best || 0} Apii**`
-                );
+    const image = await renderStreakProfile({
+    client: interaction.client,
+    guildId,
+    streak,
+    isGroup: false
+});
 
-                const gifPath = path.join(
-                    __dirname,
-                    '../../assets/kon.gif'
-                );
+    const attachment = new AttachmentBuilder(image, {
+        name: 'pair-streak.png'
+    });
 
-                const response = { embeds: [embed] };
-
-                if (fs.existsSync(gifPath)) {
-                    const { AttachmentBuilder } = require('discord.js');
-
-                    embed.setImage('attachment://kon.gif');
-
-                    response.files = [
-                        new AttachmentBuilder(gifPath, {
-                            name: 'kon.gif'
-                        })
-                    ];
-                }
-
-                return respond(response);
+    return respond({
+        files: [attachment],
+        embeds: [{
+            color: 0x8d234b,
+            title: '🎸 Pair Streak Profile',
+            image: {
+                url: 'attachment://pair-streak.png'
             }
-
+        }]
+    });
+}
             // =========================
             // END BERDUA
             // =========================
